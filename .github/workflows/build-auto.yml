@@ -2,11 +2,34 @@ name: Build (Auto)
 
 on:
   push:
+    branches: [master]
   pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  source:
+    if: github.event.action != 'labeled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate the desktop build scripts
+        run: |
+          npm pkg get scripts >/dev/null
+          for script in scripts/*.mjs; do node --check "$script" || exit; done
+
   build:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || contains(github.event.pull_request.labels.*.name, 'ci:build')) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full' || github.event.label.name == 'ci:build')) }}
     runs-on: ubuntu-latest
 
     steps:
